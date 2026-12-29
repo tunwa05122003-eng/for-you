@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Galaxy Heart for You</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: #05020b;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+    }
+    canvas { display: block; }
+
+    /* ข้อความกลางหัวใจ */
+    #center-label {
+      position: fixed;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(1.2rem, 3.5vw, 2.2rem);
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-shadow: 0 0 18px rgba(255, 130, 200, 0.9), 0 0 36px rgba(255, 130, 200, 0.5);
+      pointer-events: none;
+      text-align: center;
+      z-index: 5;
+      white-space: nowrap;
+    }
+
+    /* ปุ่มเปิดเมนู */
+    #toggle-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.2s;
+    }
+    #toggle-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+    /* แผงปรับแต่ง */
+    #panel {
+      position: fixed;
+      top: 60px;
+      right: 16px;
+      width: 280px;
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+      z-index: 20;
+      background: rgba(18, 10, 30, 0.85);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 0.85rem;
+    }
+    #panel.open { display: flex; }
+    #panel label { display: flex; flex-direction: column; gap: 4px; color: #e2d9f3; }
+    #panel input[type="text"],
+    #panel textarea,
+    #panel select {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: #fff;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    #panel textarea { resize: vertical; min-height: 68px; }
+    #panel input[type="range"] { width: 100%; accent-color: #ff69b4; }
+    #panel input[type="file"] { font-size: 0.78rem; color: #d8c8f0; }
+    .btn-apply {
+      background: linear-gradient(135deg, #ff5ea8, #a855f7);
+      border: none;
+      color: #fff;
+      font-weight: 600;
+      padding: 8px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.55);
+      pointer-events: none;
+      z-index: 5;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="center-label">Te amo</div>
+  <button id="toggle-btn">ปรับแต่ง</button>
+
+  <div id="panel">
+    <label>
+      ข้อความกลางหัวใจ
+      <input type="text" id="main-text-input" value="Te amo" />
+    </label>
+    <label>
+      ข้อความลอยรอบกาแล็กซี (คั่นด้วยลูกน้ำ ,)
+      <textarea id="orbit-texts-input">Te adoro, Amor de mi vida, Me encantas, My love, Forever</textarea>
+    </label>
+    <label>
+      โทนสี
+      <select id="theme-select">
+        <option value="pink">ชมพู - ม่วงโรแมนติก</option>
+        <option value="blue">ฟ้า - ขาวกาแล็กซี</option>
+        <option value="gold">ทอง - พีชอบอุ่น</option>
+      </select>
+    </label>
+    <label>
+      ความเร็วการหมุน
+      <input type="range" id="speed-input" min="0" max="3" step="0.1" value="0.6" />
+    </label>
+    <label>
+      อัปโหลดรูปภาพ (เลือกได้หลายรูป)
+      <input type="file" id="photo-input" accept="image/*" multiple />
+    </label>
+    <button class="btn-apply" id="apply-btn">อัปเดตข้อความ</button>
+  </div>
+
+  <div class="hint">ลากเพื่อหมุน • เลื่อน/ถ่างนิ้วเพื่อซูม</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- ตั้งค่าพื้นฐาน ---
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x05020b, 0.015);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 6, 26);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.minDistance = 8;
+    controls.maxDistance = 60;
+
+    // --- ธีมสี ---
+    const themes = {
+      pink: { core: 0xff80c8, edge: 0x7b3fe4, heart: 0xffd6ec, glow: 'rgba(255, 130, 200, 0.9)' },
+      blue: { core: 0xe0f2ff, edge: 0x3b82f6, heart: 0xffffff, glow: 'rgba(147, 197, 253, 0.95)' },
+      gold: { core: 0xffd89b, edge: 0xff6b6b, heart: 0xfff1d6, glow: 'rgba(255, 200, 120, 0.9)' }
+    };
+    let currentTheme = themes.pink;
+
+    // --- 1. ดาวพื้นหลัง ---
+    const starCount = 1800;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      starPos[i * 3] = (Math.random() - 0.5) * 140;
+      starPos[i * 3 + 1] = (Math.random() - 0.5) * 140;
+      starPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.7 }));
+    scene.add(stars);
+
+    // --- 2. วงแหวนกาแล็กซี ---
+    const galaxyGroup = new THREE.Group();
+    scene.add(galaxyGroup);
+
+    const gCount = 9000;
+    const gPos = new Float32Array(gCount * 3);
+    const gCol = new Float32Array(gCount * 3);
+
+    function buildGalaxyColors() {
+      const cIn = new THREE.Color(currentTheme.core);
+      const cOut = new THREE.Color(currentTheme.edge);
+      for (let i = 0; i < gCount; i++) {
+        const radius = Math.pow(Math.random(), 0.75) * 20;
+        const spin = radius * 0.35;
+        const branch = (i % 4) * ((Math.PI * 2) / 4);
+        const rx = (Math.random() - 0.5) * (0.4 + radius * 0.14);
+        const ry = (Math.random() - 0.5) * (0.6 + radius * 0.06);
+        const rz = (Math.random() - 0.5) * (0.4 + radius * 0.14);
+
+        gPos[i * 3] = Math.cos(branch + spin) * radius + rx;
+        gPos[i * 3 + 1] = ry - 2;
+        gPos[i * 3 + 2] = Math.sin(branch + spin) * radius + rz;
+
+        const mixed = cIn.clone().lerp(cOut, radius / 20);
+        gCol[i * 3] = mixed.r;
+        gCol[i * 3 + 1] = mixed.g;
+        gCol[i * 3 + 2] = mixed.b;
+      }
+      gGeo.attributes.position.needsUpdate = true;
+      gGeo.attributes.color.needsUpdate = true;
+    }
+
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+    gGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+    const gMat = new THREE.PointsMaterial({
+      size: 0.14,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const galaxyPoints = new THREE.Points(gGeo, gMat);
+    galaxyGroup.add(galaxyPoints);
+    buildGalaxyColors();
+
+    // --- 3. หัวใจอนุภาค 3 มิติ ---
+    const hCount = 2600;
+    const hPos = new Float32Array(hCount * 3);
+    for (let i = 0; i < hCount; i++) {
+      const t = Math.random() * Math.PI * 2;
+      const spread = (Math.random() - 0.5) * 0.9;
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      const scale = 0.28 + spread * 0.03;
+      hPos[i * 3] = x * scale + (Math.random() - 0.5) * 0.4;
+      hPos[i * 3 + 1] = y * scale + 3.2 + (Math.random() - 0.5) * 0.4;
+      hPos[i * 3 + 2] = (Math.random() - 0.5) * 1.4;
+    }
+    const hGeo = new THREE.BufferGeometry();
+    hGeo.setAttribute('position', new THREE.BufferAttribute(hPos, 3));
+    const hMat = new THREE.PointsMaterial({
+      color: currentTheme.heart,
+      size: 0.16,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const heartPoints = new THREE.Points(hGeo, hMat);
+    scene.add(heartPoints);
+
+    // --- 4. ข้อความลอยรอบกาแล็กซี ---
+    const textGroup = new THREE.Group();
+    galaxyGroup.add(textGroup);
+
+    function createTextSprite(text) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.font = 'bold 48px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = currentTheme.glow;
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(7.5, 1.9, 1);
+      return sprite;
+    }
+
+    function updateOrbitTexts(raw) {
+      while (textGroup.children.length) textGroup.remove(textGroup.children[0]);
+      const items = raw.split(',').map(s => s.trim()).filter(Boolean);
+      items.forEach((txt, i) => {
+        const angle = (i / Math.max(items.length, 1)) * Math.PI * 2;
+        const radius = 12 + (i % 2) * 3.5;
+        const sprite = createTextSprite(txt);
+        sprite.position.set(Math.cos(angle) * radius, (Math.random() - 0.5) * 4, Math.sin(angle) * radius);
+        textGroup.add(sprite);
+      });
+    }
+    updateOrbitTexts(document.getElementById('orbit-texts-input').value);
+
+    // --- 5. รูปภาพลอยรอบกาแล็กซี ---
+    const photoGroup = new THREE.Group();
+    galaxyGroup.add(photoGroup);
+
+    function loadPhotos(files) {
+      while (photoGroup.children.length) photoGroup.remove(photoGroup.children[0]);
+      Array.from(files).forEach((file, i) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const tex = new THREE.Texture(img);
+            tex.needsUpdate = true;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+            const sprite = new THREE.Sprite(mat);
+            const aspect = img.width / img.height || 1;
+            const size = 2.6;
+            sprite.scale.set(aspect >= 1 ? size * aspect : size, aspect >= 1 ? size : size / aspect, 1);
+            const angle = (i / files.length) * Math.PI * 2 + 0.4;
+            const r = 10 + (i % 2) * 4;
+            sprite.position.set(Math.cos(angle) * r, (Math.random() - 0.5) * 3.5 + 0.5, Math.sin(angle) * r);
+            photoGroup.add(sprite);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // --- 6. เชื่อมต่อแผงควบคุม ---
+    const toggleBtn = document.getElementById('toggle-btn');
+    const panel = document.getElementById('panel');
+    const centerLabel = document.getElementById('center-label');
+    const mainTextInput = document.getElementById('main-text-input');
+    const orbitTextsInput = document.getElementById('orbit-texts-input');
+    const themeSelect = document.getElementById('theme-select');
+    const speedInput = document.getElementById('speed-input');
+    const photoInput = document.getElementById('photo-input');
+    const applyBtn = document.getElementById('apply-btn');
+
+    let rotSpeed = 0.6;
+
+    toggleBtn.addEventListener('click', () => panel.classList.toggle('open'));
+    speedInput.addEventListener('input', (e) => (rotSpeed = parseFloat(e.target.value)));
+    photoInput.addEventListener('change', (e) => {
+      if (e.target.files.length) loadPhotos(e.target.files);
+    });
+    themeSelect.addEventListener('change', (e) => {
+      currentTheme = themes[e.target.value];
+      buildGalaxyColors();
+      hMat.color.setHex(currentTheme.heart);
+      centerLabel.style.textShadow = `0 0 18px ${currentTheme.glow}, 0 0 36px ${currentTheme.glow}`;
+      updateOrbitTexts(orbitTextsInput.value);
+    });
+    applyBtn.addEventListener('click', () => {
+      centerLabel.textContent = mainTextInput.value || 'Te amo';
+      updateOrbitTexts(orbitTextsInput.value);
+    });
+
+    // --- 7. ลูปแอนิเมชัน ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      galaxyGroup.rotation.y += 0.0025 * rotSpeed;
+      const beat = 1 + Math.sin(t * 2.4) * 0.04;
+      heartPoints.scale.set(beat, beat, beat);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
