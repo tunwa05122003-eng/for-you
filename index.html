@@ -97,6 +97,15 @@
       border-radius: 10px;
       cursor: pointer;
     }
+    .btn-reset {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #e2d9f3;
+      font-size: 0.8rem;
+      padding: 6px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
     .hint {
       position: fixed;
       bottom: 14px;
@@ -141,7 +150,8 @@
       อัปโหลดรูปภาพ (เลือกได้หลายรูป)
       <input type="file" id="photo-input" accept="image/*" multiple />
     </label>
-    <button class="btn-apply" id="apply-btn">อัปเดตข้อความ</button>
+    <button class="btn-apply" id="apply-btn">อัปเดตและบันทึก</button>
+    <button class="btn-reset" id="reset-btn">ล้างค่าที่บันทึก</button>
   </div>
 
   <div class="hint">ลากเพื่อหมุน • เลื่อน/ถ่างนิ้วเพื่อซูม</div>
@@ -158,6 +168,8 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const STORAGE_KEY = 'galaxyHeartSettings_v1';
 
     // --- ตั้งค่าพื้นฐาน ---
     const scene = new THREE.Scene();
@@ -204,6 +216,9 @@
     const gCount = 9000;
     const gPos = new Float32Array(gCount * 3);
     const gCol = new Float32Array(gCount * 3);
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+    gGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
 
     function buildGalaxyColors() {
       const cIn = new THREE.Color(currentTheme.core);
@@ -229,9 +244,6 @@
       gGeo.attributes.color.needsUpdate = true;
     }
 
-    const gGeo = new THREE.BufferGeometry();
-    gGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
-    gGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
     const gMat = new THREE.PointsMaterial({
       size: 0.14,
       vertexColors: true,
@@ -305,11 +317,25 @@
         textGroup.add(sprite);
       });
     }
-    updateOrbitTexts(document.getElementById('orbit-texts-input').value);
 
     // --- 5. รูปภาพลอยรอบกาแล็กซี ---
     const photoGroup = new THREE.Group();
     galaxyGroup.add(photoGroup);
+
+    function loadDefaultPhotos() {
+      while (photoGroup.children.length) photoGroup.remove(photoGroup.children[0]);
+      const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
+      defaultPhotos.forEach((src, i) => {
+        const tex = new THREE.TextureLoader().load(src);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(3.2, 3.2, 1);
+        const angle = (i / defaultPhotos.length) * Math.PI * 2 + 0.4;
+        const r = 10 + (i % 2) * 4;
+        sprite.position.set(Math.cos(angle) * r, (Math.random() - 0.5) * 3.5 + 0.5, Math.sin(angle) * r);
+        photoGroup.add(sprite);
+      });
+    }
 
     function loadPhotos(files) {
       while (photoGroup.children.length) photoGroup.remove(photoGroup.children[0]);
@@ -336,19 +362,7 @@
       });
     }
 
-    const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
-    defaultPhotos.forEach((src, i) => {
-      const tex = new THREE.TextureLoader().load(src);
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
-      const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(3.2, 3.2, 1);
-      const angle = (i / defaultPhotos.length) * Math.PI * 2 + 0.4;
-      const r = 10 + (i % 2) * 4;
-      sprite.position.set(Math.cos(angle) * r, (Math.random() - 0.5) * 3.5 + 0.5, Math.sin(angle) * r);
-      photoGroup.add(sprite);
-    });
-
-    // --- 6. เชื่อมต่อแผงควบคุมและเพลง ---
+    // --- 6. เชื่อมต่อแผงควบคุม เพลง และ localStorage ---
     const toggleBtn = document.getElementById('toggle-btn');
     const panel = document.getElementById('panel');
     const centerLabel = document.getElementById('center-label');
@@ -358,26 +372,96 @@
     const speedInput = document.getElementById('speed-input');
     const photoInput = document.getElementById('photo-input');
     const applyBtn = document.getElementById('apply-btn');
+    const resetBtn = document.getElementById('reset-btn');
     const musicBtn = document.getElementById('music-btn');
     const bgMusic = document.getElementById('bg-music');
 
+    const defaultMainText = mainTextInput.value;
+    const defaultOrbitTexts = orbitTextsInput.value;
     let rotSpeed = 0.6;
 
-    toggleBtn.addEventListener('click', () => panel.classList.toggle('open'));
-    speedInput.addEventListener('input', (e) => (rotSpeed = parseFloat(e.target.value)));
-    photoInput.addEventListener('change', (e) => {
-      if (e.target.files.length) loadPhotos(e.target.files);
-    });
-    themeSelect.addEventListener('change', (e) => {
-      currentTheme = themes[e.target.value];
+    function applyTheme(themeKey) {
+      currentTheme = themes[themeKey] || themes.pink;
       buildGalaxyColors();
       hMat.color.setHex(currentTheme.heart);
       centerLabel.style.textShadow = `0 0 18px ${currentTheme.glow}, 0 0 36px ${currentTheme.glow}`;
       updateOrbitTexts(orbitTextsInput.value);
+    }
+
+    function saveSettings() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        mainText: mainTextInput.value,
+        orbitTexts: orbitTextsInput.value,
+        theme: themeSelect.value,
+        speed: speedInput.value
+      }));
+    }
+
+    function loadSavedSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (!saved) {
+          updateOrbitTexts(defaultOrbitTexts);
+          loadDefaultPhotos();
+          return;
+        }
+        if (typeof saved.mainText === 'string') {
+          mainTextInput.value = saved.mainText;
+          centerLabel.textContent = saved.mainText || defaultMainText;
+        }
+        if (typeof saved.orbitTexts === 'string') {
+          orbitTextsInput.value = saved.orbitTexts;
+        }
+        if (saved.theme && themes[saved.theme]) {
+          themeSelect.value = saved.theme;
+          currentTheme = themes[saved.theme];
+          buildGalaxyColors();
+          hMat.color.setHex(currentTheme.heart);
+          centerLabel.style.textShadow = `0 0 18px ${currentTheme.glow}, 0 0 36px ${currentTheme.glow}`;
+        }
+        if (saved.speed !== undefined) {
+          speedInput.value = saved.speed;
+          rotSpeed = parseFloat(saved.speed);
+        }
+        updateOrbitTexts(orbitTextsInput.value);
+        loadDefaultPhotos();
+      } catch {
+        updateOrbitTexts(defaultOrbitTexts);
+        loadDefaultPhotos();
+      }
+    }
+
+    loadSavedSettings();
+
+    toggleBtn.addEventListener('click', () => panel.classList.toggle('open'));
+    speedInput.addEventListener('input', (e) => {
+      rotSpeed = parseFloat(e.target.value);
+      saveSettings();
+    });
+    photoInput.addEventListener('change', (e) => {
+      if (e.target.files.length) loadPhotos(e.target.files);
+    });
+    themeSelect.addEventListener('change', (e) => {
+      applyTheme(e.target.value);
+      saveSettings();
     });
     applyBtn.addEventListener('click', () => {
-      centerLabel.textContent = mainTextInput.value || 'พี่แว้หัวใจเปาๆ';
+      centerLabel.textContent = mainTextInput.value || defaultMainText;
       updateOrbitTexts(orbitTextsInput.value);
+      saveSettings();
+      alert('บันทึกการตั้งค่าในเครื่องนี้เรียบร้อยแล้วครับ');
+    });
+    resetBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      mainTextInput.value = defaultMainText;
+      orbitTextsInput.value = defaultOrbitTexts;
+      themeSelect.value = 'pink';
+      speedInput.value = '0.6';
+      rotSpeed = 0.6;
+      centerLabel.textContent = defaultMainText;
+      applyTheme('pink');
+      loadDefaultPhotos();
+      alert('ล้างค่าที่บันทึกไว้แล้วครับ');
     });
     musicBtn.addEventListener('click', async () => {
       try {
@@ -389,7 +473,7 @@
           musicBtn.textContent = '♪ เปิดเพลง';
         }
       } catch (err) {
-        alert('ยังเปิดไฟล์ song.mp3 ไม่ได้ เช็กว่าอัปโหลดไฟล์ชื่อ song.mp3 ไว้ข้าง index.html หรือยังครับ');
+        alert('ยังเปิดไฟล์ Song.mp3 ไม่ได้ เช็กว่าอัปโหลดไฟล์ชื่อ Song.mp3 ไว้ข้าง index.html หรือยังครับ');
       }
     });
 
