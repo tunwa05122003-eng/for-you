@@ -32,11 +32,11 @@
       white-space: nowrap;
     }
 
-    /* ปุ่มเปิดเมนู */
-    #toggle-btn {
+    /* ปุ่มเปิดเมนู & ปุ่มเพลง */
+    #toggle-btn,
+    #music-btn {
       position: fixed;
       top: 16px;
-      right: 16px;
       z-index: 20;
       background: rgba(255, 255, 255, 0.14);
       backdrop-filter: blur(10px);
@@ -48,7 +48,10 @@
       font-size: 0.9rem;
       transition: background 0.2s;
     }
-    #toggle-btn:hover { background: rgba(255, 255, 255, 0.25); }
+    #toggle-btn { right: 16px; }
+    #music-btn { right: 112px; }
+    #toggle-btn:hover,
+    #music-btn:hover { background: rgba(255, 255, 255, 0.25); }
 
     /* แผงปรับแต่ง */
     #panel {
@@ -109,12 +112,14 @@
 </head>
 <body>
   <div id="center-label">พี่แว้หัวใจเปาๆ</div>
+  <button id="music-btn">♪ เปิดเพลง</button>
   <button id="toggle-btn">ปรับแต่ง</button>
+  <audio id="bg-music" src="song.mp3" loop preload="auto"></audio>
 
   <div id="panel">
     <label>
       ข้อความกลางหัวใจ
-      <input type="text" id="main-text-input" value="Te amo" />
+      <input type="text" id="main-text-input" value="พี่แว้หัวใจเปาๆ" />
     </label>
     <label>
       ข้อความลอยรอบกาแล็กซี (คั่นด้วยลูกน้ำ ,)
@@ -330,7 +335,8 @@
         reader.readAsDataURL(file);
       });
     }
-const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
+
+    const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
     defaultPhotos.forEach((src, i) => {
       const tex = new THREE.TextureLoader().load(src);
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
@@ -341,7 +347,8 @@ const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
       sprite.position.set(Math.cos(angle) * r, (Math.random() - 0.5) * 3.5 + 0.5, Math.sin(angle) * r);
       photoGroup.add(sprite);
     });
-    // --- 6. เชื่อมต่อแผงควบคุม ---
+
+    // --- 6. เชื่อมต่อแผงควบคุมและเพลง ---
     const toggleBtn = document.getElementById('toggle-btn');
     const panel = document.getElementById('panel');
     const centerLabel = document.getElementById('center-label');
@@ -351,6 +358,8 @@ const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
     const speedInput = document.getElementById('speed-input');
     const photoInput = document.getElementById('photo-input');
     const applyBtn = document.getElementById('apply-btn');
+    const musicBtn = document.getElementById('music-btn');
+    const bgMusic = document.getElementById('bg-music');
 
     let rotSpeed = 0.6;
 
@@ -367,8 +376,21 @@ const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
       updateOrbitTexts(orbitTextsInput.value);
     });
     applyBtn.addEventListener('click', () => {
-      centerLabel.textContent = mainTextInput.value || 'Te amo';
+      centerLabel.textContent = mainTextInput.value || 'พี่แว้หัวใจเปาๆ';
       updateOrbitTexts(orbitTextsInput.value);
+    });
+    musicBtn.addEventListener('click', async () => {
+      try {
+        if (bgMusic.paused) {
+          await bgMusic.play();
+          musicBtn.textContent = '❚❚ ปิดเพลง';
+        } else {
+          bgMusic.pause();
+          musicBtn.textContent = '♪ เปิดเพลง';
+        }
+      } catch (err) {
+        alert('ยังเปิดไฟล์ song.mp3 ไม่ได้ เช็กว่าอัปโหลดไฟล์ชื่อ song.mp3 ไว้ข้าง index.html หรือยังครับ');
+      }
     });
 
     // --- 7. ลูปแอนิเมชัน ---
