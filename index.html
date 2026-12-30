@@ -13,6 +13,7 @@
       background: #05020b;
       font-family: 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif;
       color: #fff;
+      touch-action: none;
     }
     canvas { display: block; }
 
@@ -30,7 +31,9 @@
       text-align: center;
       z-index: 5;
       white-space: nowrap;
+      transition: opacity 0.25s ease;
     }
+    body.is-focused #center-label { opacity: 0.18; }
 
     /* ปุ่มเปิดเมนู & ปุ่มเพลง */
     #toggle-btn,
@@ -106,6 +109,56 @@
       border-radius: 8px;
       cursor: pointer;
     }
+
+    /* การ์ดคำบรรยายตอนโฟกัสรูป / ข้อความ */
+    #focus-card {
+      position: fixed;
+      left: 50%;
+      bottom: 54px;
+      transform: translateX(-50%) translateY(16px);
+      width: min(90vw, 420px);
+      z-index: 25;
+      background: rgba(20, 11, 36, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 175, 220, 0.38);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 0 24px rgba(255, 110, 190, 0.22);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #focus-card.show {
+      display: flex;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #focus-title {
+      font-size: 0.76rem;
+      color: #f9b8e2;
+      margin-bottom: 2px;
+    }
+    #focus-caption {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.35;
+    }
+    #focus-close {
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    #focus-close:hover { background: rgba(255, 255, 255, 0.28); }
+
     .hint {
       position: fixed;
       bottom: 14px;
@@ -116,6 +169,7 @@
       pointer-events: none;
       z-index: 5;
       text-align: center;
+      white-space: nowrap;
     }
   </style>
 </head>
@@ -125,6 +179,14 @@
   <button id="toggle-btn">ปรับแต่ง</button>
   <audio id="bg-music" src="Song.mp3" loop preload="auto"></audio>
 
+  <div id="focus-card" role="dialog" aria-live="polite">
+    <div>
+      <div id="focus-title">ความทรงจำที่เลือก</div>
+      <div id="focus-caption"></div>
+    </div>
+    <button id="focus-close">ปิดโฟกัส</button>
+  </div>
+
   <div id="panel">
     <label>
       ข้อความกลางหัวใจ
@@ -132,7 +194,7 @@
     </label>
     <label>
       ข้อความลอยรอบกาแล็กซี (คั่นด้วยลูกน้ำ ,)
-      <textarea id="orbit-texts-input">คนเก่งของพี่แว้,  สิ่งที่ดีที่สุดในปีนี้ของพี่คือเปา, ไอ้หมาเด้กก, จะอยู่เป็นเซฟโซนให้เปาเอง!!, ทำตัวเป็นเด็กให้พี่โอ๋ได้นะ, ที่ร้ากกก, คิดถึงแฟนจังเลย, พี่รักเปานะ, I Love U, จุ๊บบบๆ, จะโอ๋ๆเปาตลอดไป, ชอบกอดเปามาก, รักเปาที่สุด, พี่ภูมิในในตัวเปาที่สุด, เป็นกำลังใจให้แฟนเสมอ, แฟนที่ดีที่สุดชองพี่, ตั้งในรักเปามากนะ, เหนื่อยก็พักที่พี่นะ, แว้เปาดิว่ะสมาชิก, อยู่ให้พี่รักไปนานๆนะ,  My love, Forever</textarea>
+      <textarea id="orbit-texts-input">คนเก่งของพี่แว้, สิ่งที่ดีที่สุดในปีนี้ของพี่คือเปา, ไอ้หมาเด้กก, จะเป็นเซฟโซนให้เปาเอง!!, ทำตัวเป็นเด็กให้พี่โอ๋ได้นะ, ที่ร้ากกก, คิดถึงแฟนจังเลย, พี่รักเปานะ, I Love U, จุ๊บบบๆ, จะโอ๋ๆเปาตลอดไป, ชอบกอดเปามาก, รักเปาที่สุด, ภูมิใจในตัวเปาที่สุด, เป็นกำลังใจให้แฟนเสมอ, แฟนที่ดีที่สุดของพี่, ตั้งใจรักเปามากนะ, เหนื่อยก็พักที่พี่นะ, แว้เปาดิว่ะสมาชิก, เก่งที่สุดในใจพี่, เปามีค่ากับพี่มาก, ฉัตรดณัชอุอิ, ไม่เป็นไรน้าแฟน, ปีใหม่กับคนเดิม, อยู่ให้พี่รักไปนานๆนะ, My love, Forever</textarea>
     </label>
     <label>
       โทนสี
@@ -154,7 +216,7 @@
     <button class="btn-reset" id="reset-btn">ล้างค่าที่บันทึก</button>
   </div>
 
-  <div class="hint">ลากเพื่อหมุน • เลื่อน/ถ่างนิ้วเพื่อซูม</div>
+  <div class="hint">ลากเพื่อหมุน • ซูม • จิ้มรูปหรือข้อความเพื่อโฟกัส</div>
 
   <script type="importmap">
     {
@@ -171,6 +233,25 @@
 
     const STORAGE_KEY = 'galaxyHeartSettings_v1';
 
+    // คำบรรยายสั้นๆ สำหรับ photo1.jpg - photo15.jpg (แก้คำได้ตามใจเลยครับ)
+    const PHOTO_CAPTIONS = [
+      'รูปที่ 1 — อันนี้โฟโต้บูทอันแรกของเราา',
+      'รูปที่ 2 — เจื้อคู่สีแดง',
+      'รูปที่ 3 — ลอยกระทงกับแฟนครั้ง',
+      'รูปที่ 4 — ชี้ให้จุ๊บทำไมไม่จุ๊บ',
+      'รูปที่ 5 — นี่รูปคู่รูปแรกของเราอิอิ',
+      'รูปที่ 6 — หลังจากที่เราเคลียร์เรื่องโบนัสกัน',
+      'รูปที่ 7 — ขอบคุณที่อยู่ข้างกันนะ',
+      'รูปที่ 8 — หมาเด้กใส่แว่น',
+      'รูปที่ 9 — มาจุ๊บๆเลยน้าา',
+      'รูปที่ 10 — ฟันน่าร้ากก',
+      'รูปที่ 11 — แบ่งส่วนสูงมาบ้างดิ',
+      'รูปที่ 12 — เอ้ยไอ้เด็กจับนม!!',
+      'รูปที่ 13 — เดินไปด้วยกันอีกนานๆ นะ',
+      'รูปที่ 14 — คนที่หล่อที่สุดในสายตาพี่',
+      'รูปที่ 15 — ชอบจับหน้าพี่เยอะ'
+    ];
+
     // --- ตั้งค่าพื้นฐาน ---
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x05020b, 0.015);
@@ -185,7 +266,7 @@
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.minDistance = 8;
+    controls.minDistance = 6;
     controls.maxDistance = 60;
 
     // --- ธีมสี ---
@@ -286,11 +367,9 @@
     const textGroup = new THREE.Group();
     galaxyGroup.add(textGroup);
 
-    function createTextSprite(text) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 128;
+    function drawTextCanvas(canvas, text) {
       const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.font = 'bold 48px "Noto Sans Thai", "Sarabun", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -298,15 +377,41 @@
       ctx.shadowBlur = 18;
       ctx.fillStyle = '#ffffff';
       ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+    }
+
+    function createTextSprite(text) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      drawTextCanvas(canvas, text);
 
       const texture = new THREE.CanvasTexture(canvas);
       const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
       const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(7.5, 1.9, 1);
+      const baseScale = new THREE.Vector3(7.5, 1.9, 1);
+      sprite.scale.copy(baseScale);
+      sprite.userData = {
+        kind: 'text',
+        text,
+        canvas,
+        texture,
+        baseScale,
+        targetScale: baseScale.clone()
+      };
       return sprite;
     }
 
+    function refreshOrbitTextGlow() {
+      textGroup.children.forEach((sprite) => {
+        const { text, canvas, texture } = sprite.userData || {};
+        if (!canvas || !texture) return;
+        drawTextCanvas(canvas, text);
+        texture.needsUpdate = true;
+      });
+    }
+
     function updateOrbitTexts(raw) {
+      clearFocus(false);
       while (textGroup.children.length) textGroup.remove(textGroup.children[0]);
       const items = raw.split(',').map(s => s.trim()).filter(Boolean);
       items.forEach((txt, i) => {
@@ -318,26 +423,37 @@
       });
     }
 
-    // --- 5. รูปภาพลอยรอบกาแล็กซี ---
+    // --- 5. รูปภาพลอยรอบกาแล็กซี (15 รูป) ---
     const photoGroup = new THREE.Group();
     galaxyGroup.add(photoGroup);
 
     function loadDefaultPhotos() {
+      clearFocus(false);
       while (photoGroup.children.length) photoGroup.remove(photoGroup.children[0]);
-      const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
+      const defaultPhotos = Array.from({ length: 15 }, (_, i) => `photo${i + 1}.jpg`);
       defaultPhotos.forEach((src, i) => {
         const tex = new THREE.TextureLoader().load(src);
         const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
         const sprite = new THREE.Sprite(mat);
-        sprite.scale.set(3.2, 3.2, 1);
+        const baseScale = new THREE.Vector3(2.8, 2.8, 1);
+        sprite.scale.copy(baseScale);
         const angle = (i / defaultPhotos.length) * Math.PI * 2 + 0.4;
-        const r = 10 + (i % 2) * 4;
-        sprite.position.set(Math.cos(angle) * r, (Math.random() - 0.5) * 3.5 + 0.5, Math.sin(angle) * r);
+        const r = 9.5 + (i % 3) * 3.2;
+        const y = ((i % 3) - 1) * 1.8 + 0.5;
+        sprite.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+        sprite.userData = {
+          kind: 'photo',
+          title: `photo${i + 1}.jpg`,
+          caption: PHOTO_CAPTIONS[i] || `ความทรงจำที่ ${i + 1}`,
+          baseScale,
+          targetScale: baseScale.clone()
+        };
         photoGroup.add(sprite);
       });
     }
 
     function loadPhotos(files) {
+      clearFocus(false);
       while (photoGroup.children.length) photoGroup.remove(photoGroup.children[0]);
       Array.from(files).forEach((file, i) => {
         const reader = new FileReader();
@@ -350,10 +466,22 @@
             const sprite = new THREE.Sprite(mat);
             const aspect = img.width / img.height || 1;
             const size = 2.6;
-            sprite.scale.set(aspect >= 1 ? size * aspect : size, aspect >= 1 ? size : size / aspect, 1);
+            const baseScale = new THREE.Vector3(
+              aspect >= 1 ? size * aspect : size,
+              aspect >= 1 ? size : size / aspect,
+              1
+            );
+            sprite.scale.copy(baseScale);
             const angle = (i / files.length) * Math.PI * 2 + 0.4;
             const r = 10 + (i % 2) * 4;
             sprite.position.set(Math.cos(angle) * r, (Math.random() - 0.5) * 3.5 + 0.5, Math.sin(angle) * r);
+            sprite.userData = {
+              kind: 'photo',
+              title: file.name,
+              caption: `รูปที่ ${i + 1} — ${file.name}`,
+              baseScale,
+              targetScale: baseScale.clone()
+            };
             photoGroup.add(sprite);
           };
           img.src = e.target.result;
@@ -362,7 +490,102 @@
       });
     }
 
-    // --- 6. เชื่อมต่อแผงควบคุม เพลง และ localStorage ---
+    // --- 6. Raycaster จิ้มรูป/ข้อความเพื่อโฟกัส ---
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const focusCard = document.getElementById('focus-card');
+    const focusTitle = document.getElementById('focus-title');
+    const focusCaption = document.getElementById('focus-caption');
+    const focusClose = document.getElementById('focus-close');
+
+    let focusedSprite = null;
+    let cameraGoalPos = null;
+    let controlsGoalTarget = null;
+    let downPos = { x: 0, y: 0 };
+
+    function resetAllSpriteScales() {
+      [...photoGroup.children, ...textGroup.children].forEach((obj) => {
+        if (obj.userData?.baseScale) {
+          obj.userData.targetScale.copy(obj.userData.baseScale);
+        }
+      });
+    }
+
+    function clearFocus(resetCamera = true) {
+      focusedSprite = null;
+      resetAllSpriteScales();
+      focusCard.classList.remove('show');
+      document.body.classList.remove('is-focused');
+      if (resetCamera) {
+        cameraGoalPos = new THREE.Vector3(0, 6, 26);
+        controlsGoalTarget = new THREE.Vector3(0, 0, 0);
+      }
+    }
+
+    function focusOnSprite(sprite) {
+      resetAllSpriteScales();
+      focusedSprite = sprite;
+
+      const isPhoto = sprite.userData.kind === 'photo';
+      const popFactor = isPhoto ? 2.15 : 1.35;
+      sprite.userData.targetScale.copy(sprite.userData.baseScale).multiplyScalar(popFactor);
+
+      const worldPos = new THREE.Vector3();
+      sprite.getWorldPosition(worldPos);
+
+      const dirFromCenter = worldPos.clone().setY(0);
+      if (dirFromCenter.lengthSq() < 0.001) dirFromCenter.set(0, 0, 1);
+      dirFromCenter.normalize();
+
+      const viewDist = isPhoto ? 9.5 : 13.5;
+      controlsGoalTarget = worldPos.clone();
+      cameraGoalPos = worldPos.clone()
+        .addScaledVector(dirFromCenter, viewDist)
+        .add(new THREE.Vector3(0, isPhoto ? 1.0 : 1.6, 0));
+
+      focusTitle.textContent = isPhoto ? `รูปภาพ • ${sprite.userData.title}` : 'ข้อความลอย';
+      focusCaption.textContent = sprite.userData.caption || sprite.userData.text || '';
+      focusCard.classList.add('show');
+      document.body.classList.add('is-focused');
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      if (dist > 8) return; // เป็นการลากหมุน ไม่ใช่การจิ้ม
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const photoHits = raycaster.intersectObjects(photoGroup.children, false);
+      if (photoHits.length > 0) {
+        focusOnSprite(photoHits[0].object);
+        return;
+      }
+      const textHits = raycaster.intersectObjects(textGroup.children, false);
+      if (textHits.length > 0) {
+        focusOnSprite(textHits[0].object);
+        return;
+      }
+      if (focusedSprite) {
+        clearFocus(true);
+      }
+    });
+
+    controls.addEventListener('start', () => {
+      // ผู้ใช้เริ่มลาก/ซูมเอง ให้หยุดดึงกล้องกลับอัตโนมัติ
+      cameraGoalPos = null;
+      controlsGoalTarget = null;
+    });
+
+    focusClose.addEventListener('click', () => clearFocus(true));
+
+    // --- 7. เชื่อมต่อแผงควบคุม เพลง และ localStorage ---
     const toggleBtn = document.getElementById('toggle-btn');
     const panel = document.getElementById('panel');
     const centerLabel = document.getElementById('center-label');
@@ -380,12 +603,16 @@
     const defaultOrbitTexts = orbitTextsInput.value;
     let rotSpeed = 0.6;
 
-    function applyTheme(themeKey) {
+    function applyTheme(themeKey, rebuildTexts = false) {
       currentTheme = themes[themeKey] || themes.pink;
       buildGalaxyColors();
       hMat.color.setHex(currentTheme.heart);
       centerLabel.style.textShadow = `0 0 18px ${currentTheme.glow}, 0 0 36px ${currentTheme.glow}`;
-      updateOrbitTexts(orbitTextsInput.value);
+      if (rebuildTexts) {
+        updateOrbitTexts(orbitTextsInput.value);
+      } else {
+        refreshOrbitTextGlow();
+      }
     }
 
     function saveSettings() {
@@ -442,7 +669,7 @@
       if (e.target.files.length) loadPhotos(e.target.files);
     });
     themeSelect.addEventListener('change', (e) => {
-      applyTheme(e.target.value);
+      applyTheme(e.target.value, false);
       saveSettings();
     });
     applyBtn.addEventListener('click', () => {
@@ -459,7 +686,7 @@
       speedInput.value = '0.6';
       rotSpeed = 0.6;
       centerLabel.textContent = defaultMainText;
-      applyTheme('pink');
+      applyTheme('pink', true);
       loadDefaultPhotos();
       alert('ล้างค่าที่บันทึกไว้แล้วครับ');
     });
@@ -472,19 +699,41 @@
           bgMusic.pause();
           musicBtn.textContent = '♪ เปิดเพลง';
         }
-      } catch (err) {
+      } catch {
         alert('ยังเปิดไฟล์ Song.mp3 ไม่ได้ เช็กว่าอัปโหลดไฟล์ชื่อ Song.mp3 ไว้ข้าง index.html หรือยังครับ');
       }
     });
 
-    // --- 7. ลูปแอนิเมชัน ---
+    // --- 8. ลูปแอนิเมชัน ---
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
-      galaxyGroup.rotation.y += 0.0025 * rotSpeed;
+
+      // ชะลอการหมุนตอนโฟกัส เพื่อให้จิ้ม/อ่านคำบรรยายง่าย
+      const effectiveSpeed = focusedSprite ? rotSpeed * 0.12 : rotSpeed;
+      galaxyGroup.rotation.y += 0.0025 * effectiveSpeed;
+
       const beat = 1 + Math.sin(t * 2.4) * 0.04;
       heartPoints.scale.set(beat, beat, beat);
+
+      // เด้ง/ขยายรูปหรือข้อความที่เลือกอย่างนุ่มนวล
+      [...photoGroup.children, ...textGroup.children].forEach((obj) => {
+        if (obj.userData?.targetScale) {
+          obj.scale.lerp(obj.userData.targetScale, 0.12);
+        }
+      });
+
+      // เลื่อนกล้องเข้าโฟกัสหรือกลับมุมเดิม
+      if (cameraGoalPos && controlsGoalTarget) {
+        camera.position.lerp(cameraGoalPos, 0.08);
+        controls.target.lerp(controlsGoalTarget, 0.08);
+        if (camera.position.distanceTo(cameraGoalPos) < 0.15) {
+          cameraGoalPos = null;
+          controlsGoalTarget = null;
+        }
+      }
+
       controls.update();
       renderer.render(scene, camera);
     }
