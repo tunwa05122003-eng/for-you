@@ -330,7 +330,17 @@
         reader.readAsDataURL(file);
       });
     }
-
+const defaultPhotos = ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'];
+    defaultPhotos.forEach((src, i) => {
+      const tex = new THREE.TextureLoader().load(src);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(3.2, 3.2, 1);
+      const angle = (i / defaultPhotos.length) * Math.PI * 2 + 0.4;
+      const r = 10 + (i % 2) * 4;
+      sprite.position.set(Math.cos(angle) * r, (Math.random() - 0.5) * 3.5 + 0.5, Math.sin(angle) * r);
+      photoGroup.add(sprite);
+    });
     // --- 6. เชื่อมต่อแผงควบคุม ---
     const toggleBtn = document.getElementById('toggle-btn');
     const panel = document.getElementById('panel');
